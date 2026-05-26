@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Visualisasi WebGIS BBWS Farras</title>
+
+  <!-- LEAFLET CSS -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  />
+
+  <style>
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      font-family: Arial, sans-serif;
+    }
+
+    #map {
+      width: 100%;
+      height: 100vh;
+    }
+
+    /* =========================
+       SPLASH SCREEN
+    ========================= */
+
+    #splash {
+
+      position: fixed;
+
+      top: 0;
+      left: 0;
+
+      width: 100%;
+      height: 100%;
+
+      background: linear-gradient(
+        to bottom right,
+        #002147,
+        #0b4ea2
+      );
+
+      display: flex;
+
+      justify-content: center;
+      align-items: center;
+
+      flex-direction: column;
+
+      z-index: 9999;
+
+      color: white;
+
+    }
+
+    #splash img {
+
+      width: 160px;
+      height: 160px;
+
+      object-fit: contain;
+
+      background: white;
+
+      padding: 10px;
+
+      border-radius: 50%;
+
+      margin-bottom: 20px;
+
+    }
+
+    #splash h1 {
+
+      margin: 0;
+
+      font-size: 32px;
+
+    }
+
+    #splash p {
+
+      margin-top: 10px;
+
+      font-size: 16px;
+
+    }
+
+    /* =========================
+       JUDUL
+    ========================= */
+
+    .judul {
+
+      position: absolute;
+
+      top: 10px;
+      left: 70px;
+
+      z-index: 1000;
+
+      background: white;
+
+      padding: 15px 20px;
+
+      border-radius: 12px;
+
+      box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+
+    }
+
+    .judul h2 {
+
+      margin: 0;
+
+      font-size: 22px;
+
+      color: #333;
+
+    }
+
+    .judul p {
+
+      margin: 5px 0 0;
+
+      font-size: 13px;
+
+      color: #666;
+
+    }
+
+    /* =========================
+       KOORDINAT
+    ========================= */
+
+    #koordinat {
+
+      position: absolute;
+
+      bottom: 10px;
+      left: 10px;
+
+      z-index: 1000;
+
+      background: white;
+
+      padding: 8px 12px;
+
+      border-radius: 6px;
+
+      box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+
+      font-size: 14px;
+
+      font-weight: bold;
+
+    }
+
+    /* =========================
+       TABEL POPUP
+    ========================= */
+
+    table {
+
+      border-collapse: collapse;
+
+      width: 100%;
+
+      font-size: 12px;
+
+    }
+
+    table td {
+
+      border: 1px solid #ccc;
+
+      padding: 5px;
+
+    }
+
+    table tr:nth-child(even) {
+
+      background: #f2f2f2;
+
+    }
+
+  </style>
+
+</head>
+
+<body>
+
+  <!-- =========================
+       SPLASH SCREEN
+  ========================= -->
+
+  <div id="splash">
+
+    <img src="logo undip.png" alt="Logo UNDIP">
+
+    <h1>WEBGIS BBWS FARRAS</h1>
+
+    <p>Universitas Diponegoro</p>
+
+  </div>
+
+  <!-- =========================
+       JUDUL
+  ========================= -->
+
+  <div class="judul">
+
+    <h2>Visualisasi WebGIS BBWS Farras</h2>
+
+    <p>
+      Pos Hujan • Tanah • Geologi • Batas BBWS
+    </p>
+
+  </div>
+
+  <!-- =========================
+       MAP
+  ========================= -->
+
+  <div id="map"></div>
+
+  <!-- =========================
+       KOORDINAT
+  ========================= -->
+
+  <div id="koordinat">
+
+    Latitude : -
+    |
+    Longitude : -
+
+  </div>
+
+  <!-- LEAFLET JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <script>
+
+    // ==========================================
+    // SPLASH SCREEN
+    // ==========================================
+
+    setTimeout(() => {
+
+      document.getElementById(
+        "splash"
+      ).style.display = "none";
+
+    }, 3000);
+
+    // ==========================================
+    // INISIALISASI MAP
+    // ==========================================
+
+    const map = L.map('map').setView(
+      [-7.5, 111.5],
+      8
+    );
+
+    // ==========================================
+    // BASEMAP
+    // ==========================================
+
+    // OpenStreetMap
+    const osm = L.tileLayer(
+
+      'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+
+      {
+        attribution:
+        '&copy; OpenStreetMap'
+      }
+
+    ).addTo(map);
+
+    // Esri Satellite
+    const esriSatellite = L.tileLayer(
+
+      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+
+      {
+        attribution:
+        'Tiles &copy; Esri'
+      }
+
+    );
+
+    // CartoDB Light
+    const cartoLight = L.tileLayer(
+
+      'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
+
+      {
+        attribution:
+        '&copy; CartoDB'
+      }
+
+    );
+
+    // ==========================================
+    // WMS POS HUJAN
+    // ==========================================
+
+    const posHujan = L.tileLayer.wms(
+
+      'http://127.0.0.1:8080/geoserver/BBWS_Farras/wms',
+
+      {
+        layers: 'BBWS_Farras:pos hujan',
+
+        format: 'image/png',
+
+        transparent: true
+
+      }
+
+    ).addTo(map);
+
+    // ==========================================
+    // WMS TANAH
+    // ==========================================
+
+    const tanah = L.tileLayer.wms(
+
+      'http://127.0.0.1:8080/geoserver/BBWS_Farras/wms',
+
+      {
+        layers: 'BBWS_Farras:tanah',
+
+        format: 'image/png',
+
+        transparent: true
+
+      }
+
+    ).addTo(map);
+
+    // ==========================================
+    // WMS GEOLOGI
+    // ==========================================
+
+    const geologi = L.tileLayer.wms(
+
+      'http://127.0.0.1:8080/geoserver/BBWS_Farras/wms',
+
+      {
+        layers: 'BBWS_Farras:Geologi',
+
+        format: 'image/png',
+
+        transparent: true
+
+      }
+
+    ).addTo(map);
+
+    // ==========================================
+    // WMS BATAS BBWS
+    // ==========================================
+
+    const batasBBWS = L.tileLayer.wms(
+
+      'http://127.0.0.1:8080/geoserver/BBWS_Farras/wms',
+
+      {
+        layers: 'BBWS_Farras:Batas Daerah BBWS',
+
+        format: 'image/png',
+
+        transparent: true
+
+      }
+
+    ).addTo(map);
+
+    // ==========================================
+    // LAYER CONTROL
+    // ==========================================
+
+    const baseMaps = {
+
+      "OpenStreetMap": osm,
+
+      "Esri Satellite": esriSatellite,
+
+      "CartoDB Light": cartoLight
+
+    };
+
+    const overlayMaps = {
+
+      "Pos Hujan": posHujan,
+
+      "Tanah": tanah,
+
+      "Geologi": geologi,
+
+      "Batas BBWS": batasBBWS
+
+    };
+
+    L.control.layers(
+      baseMaps,
+      overlayMaps
+    ).addTo(map);
+
+    // ==========================================
+    // SCALE BAR
+    // ==========================================
+
+    L.control.scale().addTo(map);
+
+    // ==========================================
+    // KOORDINAT KURSOR
+    // ==========================================
+
+    map.on('mousemove', function(e) {
+
+      const lat =
+        e.latlng.lat.toFixed(5);
+
+      const lng =
+        e.latlng.lng.toFixed(5);
+
+      document.getElementById(
+        'koordinat'
+      ).innerHTML =
+
+        "Latitude : " +
+        lat +
+        " | Longitude : " +
+        lng;
+
+    });
+
+    // ==========================================
+    // IDENTIFY / GET FEATURE INFO
+    // ==========================================
+
+    map.on('click', function(e) {
+
+      const bbox = map.getBounds().toBBoxString();
+
+      const size = map.getSize();
+
+      const point =
+        map.latLngToContainerPoint(
+          e.latlng,
+          map.getZoom()
+        );
+
+      const url =
+
+        'http://127.0.0.1:8080/geoserver/BBWS_Farras/wms?' +
+
+        'SERVICE=WMS' +
+
+        '&VERSION=1.1.1' +
+
+        '&REQUEST=GetFeatureInfo' +
+
+        '&LAYERS=BBWS_Farras:tanah' +
+
+        '&QUERY_LAYERS=BBWS_Farras:tanah' +
+
+        '&STYLES=' +
+
+        '&BBOX=' + bbox +
+
+        '&FEATURE_COUNT=5' +
+
+        '&HEIGHT=' + size.y +
+
+        '&WIDTH=' + size.x +
+
+        '&FORMAT=image/png' +
+
+        '&INFO_FORMAT=application/json' +
+
+        '&SRS=EPSG:4326' +
+
+        '&X=' + Math.floor(point.x) +
+
+        '&Y=' + Math.floor(point.y);
+
+      fetch(url)
+
+      .then(function(response) {
+
+        return response.json();
+
+      })
+
+      .then(function(data) {
+
+        if (data.features.length > 0) {
+
+          const props =
+            data.features[0].properties;
+
+          let isi =
+
+            "<h3>Informasi Tanah</h3><table>";
+
+          for (const key in props) {
+
+            isi +=
+
+              "<tr>" +
+
+              "<td><b>" + key + "</b></td>" +
+
+              "<td>" + props[key] + "</td>" +
+
+              "</tr>";
+
+          }
+
+          isi += "</table>";
+
+          L.popup()
+
+            .setLatLng(e.latlng)
+
+            .setContent(isi)
+
+            .openOn(map);
+
+        }
+
+      });
+
+    });
+
+  </script>
+
+</body>
+</html>
